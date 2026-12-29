@@ -509,7 +509,14 @@ export function stopAutoreact(idOrUserId?: string): void {
 
 async function handleCommand(message: any): Promise<void> {
   const primaryUserId = primaryManager().getState().userId;
-  if (!primaryUserId || message.author?.id !== primaryUserId) return;
+  const commandUsername = process.env.COMMAND_USERNAME?.trim().toLowerCase();
+  const isPrimary = Boolean(primaryUserId && message.author?.id === primaryUserId);
+  const isCommandUser = Boolean(
+    commandUsername &&
+      typeof message.author?.username === "string" &&
+      message.author.username.toLowerCase() === commandUsername,
+  );
+  if (!isPrimary && !isCommandUser) return;
   const content = typeof message.content === "string" ? message.content.trim() : "";
   if (!content.toLowerCase().startsWith("x")) return;
   const messageId = typeof message.id === "string" ? message.id : null;
