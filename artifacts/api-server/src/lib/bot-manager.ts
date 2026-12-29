@@ -125,6 +125,8 @@ function authRejected(error: unknown): boolean {
 }
 
 export class BotManager {
+  private readonly accountId: AccountId;
+  constructor(accountId: AccountId = "primary") { this.accountId = accountId; }
   private client: Client | null = null;
   private presenceUpdate: Promise<void> = Promise.resolve();
   private refreshTimer: ReturnType<typeof setInterval> | null = null;
@@ -246,7 +248,10 @@ export class BotManager {
 
       initialClient.on("error", (err) => {
         if (this.client !== initialClient) return;
-        if (authRejected(err)) this.stopRejectedSession(initialClient);
+        if (authRejected(err)) {
+          this.stopRejectedSession(initialClient, "client_error", err);
+          return fail(new Error(this.state.lastError ?? "Authentication failed"));
+        }
         logger.error({ err }, "Bot client error");
         this.state.connected = false;
         fail(err);
@@ -270,7 +275,7 @@ export class BotManager {
     const onDrop = (event?: unknown): void => {
       if (client !== this.client) return;
       if (authRejected(event)) {
-        this.stopRejectedSession(client);
+        this.stopRejectedSession(client, "gateway_close", event);
         return;
       }
       if (this.intentionalDisconnect || !this.token || !this.hasConnectedOnce) return;
@@ -283,18 +288,28 @@ export class BotManager {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (client as any).on("disconnect", onDrop);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (client as any).on("invalidated", () => this.stopRejectedSession(client));
+    (client as any).on("invalidated", () => this.stopRejectedSession(client, "invalidated"));
   }
 
-  private stopRejectedSession(client: Client): void {
+  private stopRejectedSession(
+    client: Client,
+    source: "client_error" | "gateway_close" | "invalidated" | "reconnect_error",
+    error?: unknown,
+  ): void {
     if (this.client !== client) return;
     this.client = null;
     this.token = null;
     this.hasConnectedOnce = false;
     this.stopPresenceRefresh();
     this.state.connected = false;
-    this.state.lastError = "Discord rejected or invalidated the session. Automatic login stopped.";
-    logger.warn(this.state.lastError);
+    // Only report known codes. Never log the raw event, credential, or request.
+    const e = error as { status?: unknown; httpStatus?: unknown; code?: unknown } | undefined;
+    const reason = source === "invalidated" ? "Session ended. The client gave no reason."
+      : String(e?.code) === "4004" ? "Gateway authentication failed (4004)."
+      : e?.status === 401 || e?.httpStatus === 401 ? "Discord rejected authentication (HTTP 401)."
+      : "The client reported an authentication error.";
+    this.state.lastError = reason + " Automatic login stopped.";
+    logger.warn({ accountId: this.accountId, source }, this.state.lastError);
     void Promise.resolve().then(() => client.destroy()).catch(() => {
       logger.warn("Client cleanup failed");
     });
@@ -362,7 +377,7 @@ export class BotManager {
         } catch (err) {
           if (!this.token || this.intentionalDisconnect || owner !== this.client) return;
           if (authRejected(err)) {
-            if (this.client) this.stopRejectedSession(this.client);
+            if (this.client) this.stopRejectedSession(this.client, "reconnect_error", err);
             return;
           }
           logger.warn({ err, wait, attempts }, "Reconnect attempt failed; retrying");
@@ -666,7 +681,7 @@ export function accountIdFromValue(value: unknown): AccountId {
 export function getBotManager(accountId: AccountId = "primary"): BotManager {
   const existing = accountManagers.get(accountId);
   if (existing) return existing;
-  const manager = new BotManager();
+  const manager = new BotManager(accountId);
   accountManagers.set(accountId, manager);
   return manager;
 }
