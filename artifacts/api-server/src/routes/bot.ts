@@ -41,7 +41,7 @@ router.post("/bot/autoreact", async (req, res): Promise<void> => {
     if (!targetUserIds.length) throw new Error("At least one user ID is required");
     let status = getAutoreactStatus();
     for (const targetUserId of targetUserIds) {
-      status = startAutoreact({ targetUserId, targetLabel, emojiId, channelId, accountCount });
+      status = startAutoreact({ targetUserId, targetLabel, emojiId, channelId, accountCount, superReaction: body.superReaction === true });
     }
     res.json(status);
   } catch (error: unknown) {
