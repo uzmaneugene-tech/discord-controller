@@ -77,6 +77,7 @@ type AccountId = "primary" | "secondary" | "account3" | "account4" | "account5" 
 const ACCOUNT_IDS = ["primary", "secondary", "account3", "account4", "account5", "account6", "account7", "account8", "account9", "account10"] as const;
 
 type AutoreactTarget = {
+  superReaction?: boolean;
   id: string;
   targetUserId: string;
   targetLabel: string;
@@ -392,6 +393,7 @@ export default function Dashboard() {
   const [autoreactChannelId, setAutoreactChannelId] = useState("");
   const [autoreactAccountCount, setAutoreactAccountCount] = useState("all");
   const [autoreactStatus, setAutoreactStatus] = useState<AutoreactStatus | null>(null);
+  const [superReaction, setSuperReaction] = useState(false);
   const [autoreactPending, setAutoreactPending] = useState(false);
   const [purgeGuildIds, setPurgeGuildIds] = useState("");
   const [purgeAuthorIds, setPurgeAuthorIds] = useState("");
@@ -523,6 +525,7 @@ export default function Dashboard() {
           emojiId: autoreactEmojiId.trim(),
           channelId: autoreactChannelId.trim(),
           accountCount: autoreactAccountCount,
+            superReaction,
         }),
       });
       const payload = await response.json().catch(() => null);
@@ -1360,6 +1363,17 @@ export default function Dashboard() {
                 </Select>
               </div>
             </div>
+            <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-border bg-secondary/30 p-3">
+              <span className="flex-1">
+                <span className="block text-sm font-medium">Super React</span>
+                <span className="block text-xs text-muted-foreground">When enabled, accounts without Nitro are skipped.</span>
+              </span>
+              <input type="checkbox" role="switch" aria-label="Super React"
+                checked={superReaction} disabled={autoreactPending}
+                onChange={e => setSuperReaction(e.currentTarget.checked)}
+                className="peer sr-only" />
+              <span aria-hidden="true" className="relative h-6 w-11 shrink-0 rounded-full bg-muted-foreground/40 transition-colors peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 after:absolute after:left-1 after:top-1 after:h-4 after:w-4 after:rounded-full after:bg-background after:transition-transform peer-checked:after:translate-x-5" />
+            </label>
             <div className="flex flex-col sm:flex-row gap-3">
               <Button onClick={() => void handleStartAutoreact()} disabled={autoreactPending || !autoreactTargetUserId.trim() || !autoreactEmojiId} className="flex-1 uppercase text-xs tracking-wider">
                 <Zap className="w-4 h-4 mr-2" />
@@ -1374,6 +1388,7 @@ export default function Dashboard() {
                 {(Array.isArray(autoreactStatus.targets) ? autoreactStatus.targets : []).map(t => (
                   <div key={t.id} className="flex items-center gap-2">
                     <span className="flex-1 break-all">
+                      {t.superReaction && <Badge variant="outline" className="mr-2 text-primary">SUPER</Badge>}
                       {t.emojiId} → {t.targetLabel || t.targetUserId} · {t.channelId ? "channel " + t.channelId : "all channels"} · {t.accountIds.length} account(s)
                     </span>
                     <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" disabled={autoreactPending} onClick={() => void handleStopAutoreact(t.id)}>Remove</Button>
