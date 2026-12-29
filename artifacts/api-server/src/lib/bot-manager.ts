@@ -13,7 +13,35 @@ const PRESENCE_APP_ID = process.env["DISCORD_APPLICATION_ID"] ?? "36782798390349
 // session (phone/desktop) takes over, which is why other people stop seeing the
 // stream. Re-broadcast the presence on a timer to keep it live for everyone.
 const PRESENCE_REFRESH_MS = Math.max(15000, Number(process.env["PRESENCE_REFRESH_MS"] ?? 30000));
+export const ACCOUNT_BROWSER_VERSION = "137.0.7337.0";
+export const ACCOUNT_BROWSER_USER_AGENT =
+  "Mozilla/5.0 (Linux; Android 17; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.7337.0 Mobile Safari/537.36";
 
+export function createAccountClientOptions(): Record<string, unknown> {
+  return {
+    checkUpdate: false,
+    http: {
+      headers: {
+        "User-Agent": ACCOUNT_BROWSER_USER_AGENT,
+      },
+    },
+    ws: {
+      properties: {
+        os: "Android",
+        browser: "Chrome",
+        release_channel: "stable",
+        client_version: ACCOUNT_BROWSER_VERSION,
+        os_version: "17",
+        os_arch: "arm64",
+        app_arch: "arm64",
+        system_locale: "en-US",
+        has_client_mods: false,
+        browser_user_agent: ACCOUNT_BROWSER_USER_AGENT,
+        browser_version: ACCOUNT_BROWSER_VERSION,
+      },
+    },
+  };
+}
 function twitchUrl(channel: string | null): string {
   const value = channel?.trim() || "1098046431";
   return /^https?:\/\//i.test(value) ? value : `https://twitch.tv/${value.replace(/^@/, "")}`;
